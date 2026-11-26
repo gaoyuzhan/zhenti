@@ -360,7 +360,68 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         repeatButton?.setAttribute('aria-pressed', String(viewMode === 'repeat'));
       };
 
+      // Track the section currently visible in the reading column. Keep the
+      // sidebar's own scroll position independent of the document.
+      let sectionEntries = [];
+      let activeEntry = null;
+      let scrollFrame = 0;
+      const sidebarScroll = root?.querySelector('.wrong-sidebar-inner');
+
+      const setActiveSection = (entry) => {
+        if (!entry || activeEntry === entry) return;
+        activeEntry = entry;
+        sectionEntries.forEach(item => {
+          const active = item === entry;
+          item.button.classList.toggle('is-active', active);
+          if (active) item.button.setAttribute('aria-current', 'location');
+          else item.button.removeAttribute('aria-current');
+        });
+        // Do not use scrollIntoView on the sidebar button: it can scroll
+        // the entire document and fight with the user's reading position.
+        const scroller = window.matchMedia('(max-width: 700px)').matches ? yearNav : sidebarScroll;
+        if (!scroller) return;
+        const outer = scroller.getBoundingClientRect();
+        const inner = entry.button.getBoundingClientRect();
+        if (scroller === yearNav) {
+          if (inner.left < outer.left + 6) scroller.scrollLeft += inner.left - outer.left - 6;
+          else if (inner.right > outer.right - 6) scroller.scrollLeft += inner.right - outer.right + 6;
+        } else {
+          if (inner.top < outer.top + 8) scroller.scrollTop += inner.top - outer.top - 8;
+          else if (inner.bottom > outer.bottom - 8) scroller.scrollTop += inner.bottom - outer.bottom + 8;
+        }
+      };
+
+      const syncActiveSection = () => {
+        scrollFrame = 0;
+        if (!sectionEntries.length) return;
+        // A section becomes current when its heading crosses the upper
+        // reading area; long sections remain active until the next one.
+        const activationLine = Math.min(120, window.innerHeight * 0.24);
+        let current = sectionEntries[0];
+        for (const entry of sectionEntries) {
+          if (entry.section.getBoundingClientRect().top > activationLine) break;
+          current = entry;
+        }
+        // At the bottom a short final group may never reach the activation line.
+        const scrolling = document.scrollingElement;
+        if (scrolling && scrolling.scrollTop > 0 &&
+            scrolling.scrollHeight - scrolling.clientHeight - scrolling.scrollTop <= 3) {
+          current = sectionEntries[sectionEntries.length - 1];
+        }
+        setActiveSection(current);
+      };
+      const scheduleScrollSync = () => {
+        if (!scrollFrame) scrollFrame = window.requestAnimationFrame(syncActiveSection);
+      };
+      window.addEventListener('scroll', scheduleScrollSync, { passive: true });
+      window.addEventListener('resize', scheduleScrollSync, { passive: true });
+      // Lazy-loaded source images and expanded answers can change section offsets.
+      const layoutObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleScrollSync) : null;
+      if (list) layoutObserver?.observe(list);
+
       const renderView = () => {
+        sectionEntries = [];
+        activeEntry = null;
         list?.replaceChildren();
         yearNav?.replaceChildren();
         const repeated = readPracticeIds(repeatStorageKey);
@@ -403,10 +464,16 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           button.className = 'wrong-year-button';
           button.dataset.year = String(year);
           button.textContent = String(year) + ' · ' + grouped.get(year).length;
-          if (index === 0) button.classList.add('is-active');
           button.addEventListener('click', () => {
-            yearNav.querySelectorAll('.wrong-year-button').forEach((item) => item.classList.toggle('is-active', item === button));
-            sections.get(year)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const target = sections.get(year);
+            if (!target) return;
+            const entry = sectionEntries.find(item => item.section === target);
+            setActiveSection(entry);
+            target.scrollIntoView({
+              behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+              block: 'start'
+            });
+            scheduleScrollSync();
           });
           yearNav.append(button);
           const section = document.createElement('section');
@@ -416,11 +483,13 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           h2.textContent = String(year) + '（' + grouped.get(year).length + '）';
           section.append(h2);
           sections.set(year, section);
+          sectionEntries.push({ section, button });
           list.append(section);
         });
         grouped.forEach((items, key) => items.forEach(question =>
           renderQuestion(question, manifest, wrongSet, sections.get(key), renderView, updateCounters)
         ));
+        scheduleScrollSync();
       };
 
       const changeView = (next) => {
