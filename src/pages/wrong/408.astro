@@ -12,7 +12,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         <div class="wrong-sidebar-inner">
           <h2>目录</h2>
           <a href={`${siteBase}/408/`}>返回 408 真题 <span>套卷</span></a>
-          <p class="wrong-nav-label">错题年份</p>
+          <p class="wrong-nav-label">当前分组目录</p>
           <nav class="wrong-year-nav" data-wrong-year-nav></nav>
         </div>
       </aside>
@@ -27,6 +27,19 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
             <button type="button" data-view-all>全部错题 <span data-count-all>0</span></button>
             <button type="button" data-view-repeat>二重错题 <span data-count-repeat>0</span></button>
           </div>
+          <div class="wrong-view-switch" role="group" aria-label="分组方式">
+            <button type="button" data-group="topic" aria-pressed="true" class="is-active">按专题</button>
+            <button type="button" data-group="subject" aria-pressed="false">按科目</button>
+            <button type="button" data-group="year" aria-pressed="false">按年份</button>
+          </div>
+          <div class="review-filters">
+            <label>科目<select data-filter-subject><option value="">全部科目</option></select></label>
+            <label>专题<select data-filter-topic><option value="">全部专题</option></select></label>
+            <label>年份<select data-filter-year><option value="">全部年份</option></select></label>
+            <label>题型<select data-filter-type><option value="">全部题型</option><option value="choice">选择题</option><option value="comprehensive">综合题</option><option value="code">代码必刷</option></select></label>
+            <button type="button" data-reset-filters>清除筛选</button>
+          </div>
+          <p data-filter-count role="status"></p>
         </header>
         <div class="wrong-list" data-wrong-list></div>
         <div class="wrong-empty" data-wrong-empty hidden>
@@ -40,6 +53,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     // @ts-nocheck
     import { getVerified408ChoiceAnswer } from '../../data/408-answer-key';
     import { assistant408WrongBatches } from '../../data/assistant-wrong-batches';
+    import { review408Entries, review408ByKey, review408TopicOverrides, review408OptionFixes, review408StemSupplements } from '../../data/408-review-plan';
     import { createChoicePractice, readPracticeIds, savePracticeIds } from '../../lib/choice-practice';
     import { createSubjectivePractice } from '../../lib/subjective-practice';
     import { createQuestionNoteEditor } from '../../lib/wrong-note-editor';
@@ -72,6 +86,17 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     const repeatCount = root?.querySelector('[data-count-repeat]');
     let viewMode = new URLSearchParams(window.location.search).get('tier') === '2' ? 'repeat' : 'all';
 
+    let groupMode = 'topic';
+    const subjectFilter = root?.querySelector('[data-filter-subject]');
+    const topicFilter = root?.querySelector('[data-filter-topic]');
+    const yearFilter = root?.querySelector('[data-filter-year]');
+    const typeFilter = root?.querySelector('[data-filter-type]');
+    const filterCount = root?.querySelector('[data-filter-count]');
+    const subjectOrder = ['数据结构','计算机组成原理','操作系统','计算机网络'];
+    const questionKey = q => q.year + '-' + q.qIndex;
+    const topicOf = q => review408TopicOverrides[questionKey(q)] || q.sectionTitle || '待分类';
+    const subjectOf = q => q.subjectName || '待分类';
+    const groupOf = q => groupMode === 'year' ? String(q.year) + ' 年' : groupMode === 'subject' ? subjectOf(q) : subjectOf(q) + ' · ' + topicOf(q);
     const readWrong = () => {
       try {
         const value = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -149,8 +174,18 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     function normalize(question) {
       const qIndex = Number(question.qIndex);
       const year = Number(question.year);
+      const key = year + '-' + qIndex;
+      const fixed = review408OptionFixes[key];
+      let stem = question.stem || '';
+      if (fixed) stem = stem.replace(/\s*[（(]A[）)]\s+[\s\S]*$/, '');
+      if (review408StemSupplements[key]) stem += '\n\n' + review408StemSupplements[key];
+      const options = fixed ? fixed.map((text, i) => ({label: 'ABCD'[i], text})) : question.options;
+      const valid = Array.isArray(options) && options.length === 4 && options.map(o => o.label).join('') === 'ABCD';
       return {
         ...question,
+        stem,
+        options: valid ? options : [],
+        review: review408ByKey[key],
         id: Number(question.id),
         qIndex,
         year,
@@ -166,7 +201,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       const head = document.createElement('div');
       head.className = 'wrong-question-head';
       const h3 = document.createElement('h3');
-      h3.textContent = `第 ${question.qIndex} 题`;
+      h3.textContent = `${question.year} 年 · 第 ${question.qIndex} 题`;
 
       const actions = document.createElement('div');
       actions.className = 'wrong-question-actions';
@@ -187,6 +222,16 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       actions.append(source, remove);
       head.append(h3, actions);
       article.append(head);
+      const meta = document.createElement('p');
+      meta.className = 'review-question-meta';
+      meta.textContent = [subjectOf(question), topicOf(question), question.review?.status, question.review?.code ? '代码必刷' : ''].filter(Boolean).join(' · ');
+      article.append(meta);
+      if (question.review?.note) {
+        const note = document.createElement('p');
+        note.className = 'review-history';
+        note.textContent = '复盘重点：' + question.review.note;
+        article.append(note);
+      }
 
       const body = document.createElement('div');
       body.className = 'wrong-question-body';
@@ -205,7 +250,14 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         article.append(figure);
       }
 
-      if (question.examType === 'choice' && Array.isArray(question.options) && question.options.length) {
+      if (question.examType === 'choice') {
+        const hasOptions = question.options.length === 4 && question.options.every(o => String(o.text || '').trim());
+        if (!hasOptions && !figurePath) {
+          const warning = document.createElement('p');
+          warning.className = 'review-history';
+          warning.textContent = '原题选项可能不完整，请通过「回原题」核对后再选择。';
+          article.append(warning);
+        }
         article.append(createChoicePractice({
           id: question.id,
           answer: question.answer,
@@ -213,10 +265,10 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           wrongStorageKey: storageKey,
           repeatStorageKey,
           layout: 'rows',
-          options: question.options.map((option) => ({
+          options: hasOptions ? question.options.map((option) => ({
             label: option.label,
             renderContent: (target) => appendTextWithCode(target, option.text)
-          })),
+          })) : undefined,
           onGraded: (correct) => {
             if (correct === false) wrongSet.add(question.id);
             onGraded();
@@ -256,7 +308,8 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       const allQuestions = datasets.flat().map(normalize);
       const wrongSet = readWrong();
       const processed = readProcessedBatches();
-      const pending = assistant408WrongBatches.filter((batch) => !processed.has(batch.id));
+      const pending = [...assistant408WrongBatches, {id: 'cs408-second-round-20261126', items: review408Entries}].filter((batch) => !processed.has(batch.id));
+      const unresolved = [];
 
       pending.forEach((batch) => {
         let complete = true;
@@ -266,6 +319,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           );
           if (!question) {
             complete = false;
+            unresolved.push(item.year + '-' + item.question);
             return;
           }
           wrongSet.add(question.id);
@@ -282,6 +336,16 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         .filter((question) => wrongSet.has(question.id))
         .sort((a, b) => a.year - b.year || a.qIndex - b.qIndex);
 
+      const populate = (select, values, allLabel) => {
+        if (!select) return;
+        const old = select.value;
+        select.replaceChildren(new Option(allLabel, ''), ...values.map(v => new Option(String(v), String(v))));
+        if (values.map(String).includes(old)) select.value = old;
+      };
+      populate(subjectFilter, [...new Set(questions.map(subjectOf))].sort((a,b) => subjectOrder.indexOf(a)-subjectOrder.indexOf(b)), '全部科目');
+      populate(yearFilter, [...new Set(questions.map(q => q.year))].sort((a,b)=>a-b), '全部年份');
+      const updateTopics = () => populate(topicFilter, [...new Set(questions.filter(q => !subjectFilter?.value || subjectOf(q) === subjectFilter.value).map(topicOf))].sort((a,b)=>a.localeCompare(b,'zh-CN')), '全部专题');
+      updateTopics();
       const updateCounters = () => {
         const repeat = readPracticeIds(repeatStorageKey);
         const repeatTotal = questions.filter((question) => wrongSet.has(question.id) && repeat.has(question.id)).length;
@@ -302,23 +366,43 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         const repeated = readPracticeIds(repeatStorageKey);
         const visible = questions.filter((question) =>
           wrongSet.has(question.id) && (viewMode === 'all' || repeated.has(question.id))
+          && (!subjectFilter?.value || subjectOf(question) === subjectFilter.value)
+          && (!topicFilter?.value || topicOf(question) === topicFilter.value)
+          && (!yearFilter?.value || String(question.year) === yearFilter.value)
+          && (!typeFilter?.value || (typeFilter.value === 'code' ? question.review?.code : question.examType === typeFilter.value))
         );
         updateCounters();
+        if (filterCount) filterCount.textContent = '当前显示 ' + visible.length + ' 道 · ' + (groupMode === 'topic' ? '专题分组' : groupMode === 'subject' ? '科目分组' : '年份分组') + (unresolved.length ? ' · 部分原题加载失败，请刷新' : '');
         if (empty) {
           empty.hidden = visible.length > 0;
           empty.textContent = viewMode === 'repeat'
             ? '还没有二重错题。选择题会自动判错；综合题复习时选择二、三或四档会记录再次做错。'
-            : '还没有 408 错题。回到 408 真题页作答或手动标记错题即可。';
+            : '当前筛选没有题目，请调整筛选条件或回到真题页标记错题。';
         }
         if (!visible.length || !list || !yearNav) return;
-        const years = [...new Set(visible.map((question) => question.year))].sort((a, b) => a - b);
+        const grouped = new Map();
+        const ordered = [...visible].sort((a,b) => {
+          if (groupMode === 'year') return a.year-b.year || a.qIndex-b.qIndex;
+          const subject = subjectOrder.indexOf(subjectOf(a)) - subjectOrder.indexOf(subjectOf(b));
+          if (subject) return subject;
+          if (groupMode === 'topic') {
+            const topic = topicOf(a).localeCompare(topicOf(b), 'zh-CN');
+            if (topic) return topic;
+          }
+          return a.year-b.year || a.qIndex-b.qIndex;
+        });
+        ordered.forEach(q => {
+          const key = groupOf(q);
+          if (!grouped.has(key)) grouped.set(key, []);
+          grouped.get(key).push(q);
+        });
         const sections = new Map();
-        years.forEach((year, index) => {
+        [...grouped.keys()].forEach((year, index) => {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'wrong-year-button';
           button.dataset.year = String(year);
-          button.textContent = String(year);
+          button.textContent = String(year) + ' · ' + grouped.get(year).length;
           if (index === 0) button.classList.add('is-active');
           button.addEventListener('click', () => {
             yearNav.querySelectorAll('.wrong-year-button').forEach((item) => item.classList.toggle('is-active', item === button));
@@ -329,14 +413,14 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           section.className = 'wrong-year-section';
           const h2 = document.createElement('h2');
           h2.className = 'wrong-year-heading';
-          h2.textContent = String(year) + ' 年';
+          h2.textContent = String(year) + '（' + grouped.get(year).length + '）';
           section.append(h2);
           sections.set(year, section);
           list.append(section);
         });
-        visible.forEach((question) =>
-          renderQuestion(question, manifest, wrongSet, sections.get(question.year), renderView, updateCounters)
-        );
+        grouped.forEach((items, key) => items.forEach(question =>
+          renderQuestion(question, manifest, wrongSet, sections.get(key), renderView, updateCounters)
+        ));
       };
 
       const changeView = (next) => {
@@ -349,9 +433,36 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       };
       allButton?.addEventListener('click', () => changeView('all'));
       repeatButton?.addEventListener('click', () => changeView('repeat'));
+      root?.querySelectorAll('[data-group]').forEach(button => button.addEventListener('click', () => {
+        groupMode = button.dataset.group;
+        root.querySelectorAll('[data-group]').forEach(b => {
+          b.classList.toggle('is-active', b === button);
+          b.setAttribute('aria-pressed', String(b === button));
+        });
+        renderView();
+      }));
+      subjectFilter?.addEventListener('change', () => { updateTopics(); renderView(); });
+      [topicFilter, yearFilter, typeFilter].forEach(el => el?.addEventListener('change', renderView));
+      root?.querySelector('[data-reset-filters]')?.addEventListener('click', () => {
+        [subjectFilter, topicFilter, yearFilter, typeFilter].forEach(el => { if (el) el.value = ''; });
+        updateTopics();
+        renderView();
+      });
       renderView();
     }
 
     void load();
   </script>
+  <style is:global>
+    .review-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-top:16px; align-items:end; }
+    .review-filters label { display:grid; gap:5px; min-width:0; color:var(--secondary); font-size:12px; font-weight:650; }
+    .review-filters select,.review-filters button { width:100%; min-width:0; min-height:40px; padding:7px 9px; color:var(--ink); background:var(--paper); border:1px solid var(--line-strong); border-radius:7px; font:inherit; }
+    .review-filters button { cursor:pointer; font-size:13px; }
+    .review-filters select:focus-visible,.review-filters button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .review-question-meta { color:var(--muted); font-size:12px; margin:0 0 10px; }
+    .review-history { font-size:13px; line-height:1.6; color:var(--secondary); padding:8px 12px; border-left:2px solid var(--line-strong); margin:8px 0 12px; }
+    [data-408-wrong-book] .wrong-year-button { white-space:normal; overflow-wrap:anywhere; }
+    [data-408-wrong-book] .wrong-question { scroll-margin-top:16px; }
+    @media(max-width:700px) { [data-408-wrong-book] .wrong-year-button { max-width:230px; } }
+  </style>
 </ReaderLayout>
