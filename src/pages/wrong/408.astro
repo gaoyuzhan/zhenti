@@ -236,18 +236,37 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       const body = document.createElement('div');
       body.className = 'wrong-question-body';
       appendTextWithCode(body, question.stem);
-      article.append(body);
 
       const figurePath = manifest[`${question.year}-${question.qIndex}`];
+      // WebP files are original-paper question crops, while the SVG assets
+      // are standalone diagrams. Only the former replace the text by default.
+      const originalCrop = typeof figurePath === 'string' && /\.webp$/i.test(figurePath);
+      if (!originalCrop) article.append(body);
+
       if (figurePath) {
         const figure = document.createElement('figure');
         figure.className = 'wrong-source-figure';
         const image = document.createElement('img');
-        image.src = `${assetBase}/${figurePath}`;
         image.alt = `${question.year} 年 408 第 ${question.qIndex} 题原卷题面（含图）`;
         image.loading = 'lazy';
         figure.append(image);
         article.append(figure);
+        if (originalCrop) {
+          // Some archive crops omit a continuation, table or option. The
+          // transcription stays available without displaying it twice.
+          const fallback = document.createElement('details');
+          fallback.className = 'review-text-fallback';
+          const summary = document.createElement('summary');
+          summary.textContent = '查看文字题面（截图不全时展开）';
+          fallback.append(summary, body);
+          article.append(fallback);
+          image.addEventListener('error', () => {
+            figure.hidden = true;
+            fallback.open = true;
+            summary.textContent = '原卷图片加载失败 · 文字题面';
+          }, { once: true });
+        }
+        image.src = `${assetBase}/${figurePath}`;
       }
 
       if (question.examType === 'choice') {
@@ -528,6 +547,10 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     .review-filters select,.review-filters button { width:100%; min-width:0; min-height:40px; padding:7px 9px; color:var(--ink); background:var(--paper); border:1px solid var(--line-strong); border-radius:7px; font:inherit; }
     .review-filters button { cursor:pointer; font-size:13px; }
     .review-filters select:focus-visible,.review-filters button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .review-text-fallback { margin:8px 0 16px; color:var(--secondary); }
+    .review-text-fallback summary { width:fit-content; cursor:pointer; font-size:12px; line-height:1.7; }
+    .review-text-fallback[open] .wrong-question-body { margin-top:12px; color:var(--ink); }
+    [data-408-wrong-book] .wrong-source-figure[hidden] { display:none; }
     .review-question-meta { color:var(--muted); font-size:12px; margin:0 0 10px; }
     .review-history { font-size:13px; line-height:1.6; color:var(--secondary); padding:8px 12px; border-left:2px solid var(--line-strong); margin:8px 0 12px; }
     [data-408-wrong-book] .wrong-year-button { white-space:normal; overflow-wrap:anywhere; }
