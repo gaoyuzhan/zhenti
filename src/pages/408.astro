@@ -554,8 +554,15 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         image.loading = 'lazy';
         image.decoding = 'async';
         const caption = document.createElement('figcaption');
-        caption.textContent = '原卷题面（含图）';
-        figure.append(image, caption);
+        caption.textContent = '原卷题面 · 点击图片查看原图';
+        const imageLink = document.createElement('a');
+        imageLink.className = 'study-original-image';
+        imageLink.href = image.src;
+        imageLink.target = '_blank';
+        imageLink.rel = 'noopener noreferrer';
+        imageLink.setAttribute('aria-label', '在新标签页查看原卷图片');
+        imageLink.append(image);
+        figure.append(imageLink, caption);
         article.append(figure);
       }
 
@@ -649,7 +656,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       const answerDetails = document.createElement('details');
       answerDetails.className = 'practice408-answer';
       const answerSummary = document.createElement('summary');
-      answerSummary.textContent = question.examType === 'comprehensive' ? '参考答案状态' : '查看解析';
+      answerSummary.textContent = question.examType === 'comprehensive' ? '参考答案状态' : '查看答案与解析';
       const answerBody = document.createElement('div');
       answerBody.className = 'practice408-answer-body';
 
@@ -725,7 +732,6 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           }
         }));
       } else {
-        if (!state.answers[question.id]) answerDetails.hidden = true;
         article.append(answerDetails);
       }
       return article;
