@@ -1,4 +1,4 @@
-// Shared, answer-hidden-until-selection choice practice for math exams and wrong books.
+// Shared choice practice with explicit answer disclosure for math exams and wrong books.
 export type ChoiceId = string | number;
 
 export interface ChoicePracticeConfig {
@@ -158,7 +158,9 @@ export function createChoicePractice(config: ChoicePracticeConfig): HTMLDivEleme
   const answerLine = document.createElement('p');
   const answerLabel = document.createElement('strong');
   answerLabel.textContent = '参考答案：';
-  answerLine.append(answerLabel, document.createTextNode(answer || '待核对'));
+  const answerValue = document.createElement('span');
+  answerValue.textContent = answer || '待核对';
+  answerLine.append(answerLabel, answerValue);
   content.append(answerLine);
   if (config.renderExplanation) {
     config.renderExplanation(content);
