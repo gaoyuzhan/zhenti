@@ -63,26 +63,26 @@
 
 /* Reading-focused exam presentation. Keep question content and practice state unchanged. */
 :root:has(.practice408, .wrong-book, .choice-practice, .subjective-practice) {
-  --study-canvas: #f3e9d5;
-  --study-paper: #faf2e1;
-  --study-control: #f7ecd8;
-  --study-line: #dfd0b6;
-  --study-accent: #795a32;
+  --study-canvas: #fdf9f3;
+  --study-paper: #fdf9f3;
+  --study-control: #faf5f1;
+  --study-line: #d4b896;
+  --study-accent: #a1642b;
 }
 :root:not([data-theme='dark']):has(.practice408, .wrong-book, .choice-practice, .subjective-practice) {
-  --paper: #faf2e1;
-  --rail: #f3e9d5;
-  --support: #efe4ce;
-  --panel: #f8efdd;
-  --control: #f7ecd8;
-  --ink: #332d25;
-  --secondary: #615341;
-  --muted: #756652;
-  --line: #dfd0b6;
-  --line-strong: #c4ae8a;
-  --accent: #795a32;
-  --hover: #f0e2c7;
-  --active: #ebd9b9;
+  --paper: #fdf9f3;
+  --rail: #fdf9f3;
+  --support: #faf5f1;
+  --panel: #fdf9f3;
+  --control: #faf5f1;
+  --ink: #5d4a38;
+  --secondary: #5d4a38;
+  --muted: #786655;
+  --line: #d4b896;
+  --line-strong: #d4b896;
+  --accent: #a1642b;
+  --hover: #f3e9dd;
+  --active: #f0e3d5;
 }
 :root[data-theme='dark']:has(.practice408, .wrong-book, .choice-practice, .subjective-practice) {
   --study-canvas: #171c19;
@@ -98,7 +98,7 @@ body:has(.practice408, .wrong-book) { background: var(--study-canvas); }
   --p408-line: var(--study-line);
   --p408-soft: var(--support);
   --p408-accent: var(--study-accent);
-  --p408-accent-dark: #634625;
+  --p408-accent-dark: #86501f;
 }
 main.practice408 .practice408-header,
 main.practice408.is-paper .practice408-header,
@@ -150,7 +150,7 @@ main.practice408.is-paper .practice408-option.correct,
 main.practice408.is-paper .practice408-option.wrong { padding-left: 12px; }
 main.practice408 .practice408-option:not(:disabled):hover,
 main.practice408.is-paper .practice408-option:not(:disabled):hover { background: var(--support); border-color: var(--study-accent); }
-:root:not([data-theme='dark']) main.practice408 .practice408-option.selected { border-color: #ac8957; background: #f1e1c3; }
+:root:not([data-theme='dark']) main.practice408 .practice408-option.selected { border-color: #a1642b; background: #f0e3d5; }
 :root:not([data-theme='dark']) main.practice408 .practice408-option.correct { border-color: #60906b; background: #e3f1e5; color: #255832; }
 :root:not([data-theme='dark']) main.practice408 .practice408-option.wrong { border-color: #c27d75; background: #f9e9e5; color: #8b342e; }
 :root[data-theme='dark'] main.practice408 .practice408-option.selected,
