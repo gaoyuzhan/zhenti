@@ -249,7 +249,16 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         const image = document.createElement('img');
         image.alt = `${question.year} 年 408 第 ${question.qIndex} 题原卷题面（含图）`;
         image.loading = 'lazy';
-        figure.append(image);
+        const imageLink = document.createElement('a');
+        imageLink.className = 'study-original-image';
+        imageLink.href = `${assetBase}/${figurePath}`;
+        imageLink.target = '_blank';
+        imageLink.rel = 'noopener noreferrer';
+        imageLink.setAttribute('aria-label', '在新标签页查看原卷图片');
+        imageLink.append(image);
+        const caption = document.createElement('figcaption');
+        caption.textContent = '原卷题面 · 点击图片查看原图';
+        figure.append(imageLink, caption);
         article.append(figure);
         if (originalCrop) {
           // Some archive crops omit a continuation, table or option. The
@@ -288,6 +297,13 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
             label: option.label,
             renderContent: (target) => appendTextWithCode(target, option.text)
           })) : undefined,
+          renderExplanation: question.explanation ? (target) => {
+            const note = document.createElement('p');
+            note.className = 'choice-answer-note';
+            note.textContent = '以下为原分类题库解析，尚未逐题复核；标准答案以本站校对表为准。';
+            target.append(note);
+            appendTextWithCode(target, question.explanation);
+          } : undefined,
           onGraded: (correct) => {
             if (correct === false) wrongSet.add(question.id);
             onGraded();

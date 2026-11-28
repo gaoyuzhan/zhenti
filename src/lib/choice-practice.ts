@@ -1,4 +1,4 @@
-// Shared, answer-hidden-until-selection choice practice for math exams and wrong books.
+// Shared choice practice with explicit answer disclosure for math exams and wrong books.
 export type ChoiceId = string | number;
 
 export interface ChoicePracticeConfig {
@@ -9,6 +9,7 @@ export interface ChoicePracticeConfig {
   repeatStorageKey: string;
   layout?: 'letters' | 'rows';
   options?: Array<{ label: string; renderContent?: (target: HTMLElement) => void }>;
+  renderExplanation?: (target: HTMLElement) => void;
   onGraded?: (correct: boolean | null, secondWrong: boolean) => void;
 }
 
@@ -148,7 +149,29 @@ export function createChoicePractice(config: ChoicePracticeConfig): HTMLDivEleme
     paint();
   });
 
-  root.append(title, options, status, retry);
+  const reference = document.createElement('details');
+  reference.className = 'choice-answer-disclosure';
+  const summary = document.createElement('summary');
+  summary.textContent = '查看答案与解析';
+  const content = document.createElement('div');
+  content.className = 'choice-answer-content';
+  const answerLine = document.createElement('p');
+  const answerLabel = document.createElement('strong');
+  answerLabel.textContent = '参考答案：';
+  const answerValue = document.createElement('span');
+  answerValue.textContent = answer || '待核对';
+  answerLine.append(answerLabel, answerValue);
+  content.append(answerLine);
+  if (config.renderExplanation) {
+    config.renderExplanation(content);
+  } else {
+    const note = document.createElement('p');
+    note.className = 'choice-answer-note';
+    note.textContent = '暂无可展示的详细解析，请结合原题资料核对。';
+    content.append(note);
+  }
+  reference.append(summary, content);
+  root.append(title, options, status, retry, reference);
   paint();
   return root;
 }

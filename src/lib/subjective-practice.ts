@@ -155,7 +155,7 @@ export function createSubjectivePractice(config: SubjectivePracticeConfig): HTML
   const details = document.createElement('details');
   details.className = 'subjective-reference';
   const summary = document.createElement('summary');
-  summary.textContent = '查看参考答案（做完再看）';
+  summary.textContent = '查看答案与解析（做完再看）';
   const content = document.createElement('div');
   content.className = 'subjective-reference-content';
   const reference = config.reference;
