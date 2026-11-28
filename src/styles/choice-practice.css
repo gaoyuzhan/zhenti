@@ -63,26 +63,26 @@
 
 /* Reading-focused exam presentation. Keep question content and practice state unchanged. */
 :root:has(.practice408, .wrong-book, .choice-practice, .subjective-practice) {
-  --study-canvas: #f1f2ec;
-  --study-paper: #fbfaf4;
-  --study-control: #f7f7ef;
-  --study-line: #d8ddd0;
-  --study-accent: #42684e;
+  --study-canvas: #f3e9d5;
+  --study-paper: #faf2e1;
+  --study-control: #f7ecd8;
+  --study-line: #dfd0b6;
+  --study-accent: #795a32;
 }
 :root:not([data-theme='dark']):has(.practice408, .wrong-book, .choice-practice, .subjective-practice) {
-  --paper: #fbfaf4;
-  --rail: #f1f2ec;
-  --support: #edf0e7;
-  --panel: #f6f7f0;
-  --control: #f7f7ef;
-  --ink: #292f29;
-  --secondary: #4c584f;
-  --muted: #626e64;
-  --line: #d8ddd0;
-  --line-strong: #b7c2b4;
-  --accent: #42684e;
-  --hover: #e8eee3;
-  --active: #e0eadb;
+  --paper: #faf2e1;
+  --rail: #f3e9d5;
+  --support: #efe4ce;
+  --panel: #f8efdd;
+  --control: #f7ecd8;
+  --ink: #332d25;
+  --secondary: #615341;
+  --muted: #756652;
+  --line: #dfd0b6;
+  --line-strong: #c4ae8a;
+  --accent: #795a32;
+  --hover: #f0e2c7;
+  --active: #ebd9b9;
 }
 :root[data-theme='dark']:has(.practice408, .wrong-book, .choice-practice, .subjective-practice) {
   --study-canvas: #171c19;
@@ -98,7 +98,7 @@ body:has(.practice408, .wrong-book) { background: var(--study-canvas); }
   --p408-line: var(--study-line);
   --p408-soft: var(--support);
   --p408-accent: var(--study-accent);
-  --p408-accent-dark: #32563e;
+  --p408-accent-dark: #634625;
 }
 main.practice408 .practice408-header,
 main.practice408.is-paper .practice408-header,
@@ -150,7 +150,7 @@ main.practice408.is-paper .practice408-option.correct,
 main.practice408.is-paper .practice408-option.wrong { padding-left: 12px; }
 main.practice408 .practice408-option:not(:disabled):hover,
 main.practice408.is-paper .practice408-option:not(:disabled):hover { background: var(--support); border-color: var(--study-accent); }
-:root:not([data-theme='dark']) main.practice408 .practice408-option.selected { border-color: #77997b; background: #e8efe3; }
+:root:not([data-theme='dark']) main.practice408 .practice408-option.selected { border-color: #ac8957; background: #f1e1c3; }
 :root:not([data-theme='dark']) main.practice408 .practice408-option.correct { border-color: #60906b; background: #e3f1e5; color: #255832; }
 :root:not([data-theme='dark']) main.practice408 .practice408-option.wrong { border-color: #c27d75; background: #f9e9e5; color: #8b342e; }
 :root[data-theme='dark'] main.practice408 .practice408-option.selected,
@@ -167,9 +167,9 @@ main.practice408 .practice408-source-figure,
 main.practice408 .practice408-source-figure img,
 .wrong-book .wrong-source-figure img { width: auto; max-width: 100%; height: auto; max-height: none; margin: 0 auto; }
 .study-original-image { display: block; width: fit-content; max-width: 100%; margin: auto; cursor: zoom-in; }
-.study-original-image:focus-visible { outline: 2px solid #42684e; outline-offset: 4px; }
+.study-original-image:focus-visible { outline: 2px solid var(--study-accent, var(--accent)); outline-offset: 4px; }
 main.practice408 .practice408-source-figure figcaption,
-.wrong-book .wrong-source-figure figcaption { margin: 8px 0 0; color: #58645a; font-size: 12px; line-height: 1.5; text-align: center; }
+.wrong-book .wrong-source-figure figcaption { margin: 8px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.5; text-align: center; }
 .choice-practice, .subjective-practice, .question-note-editor {
   padding: 15px;
   border-color: var(--study-line, var(--line));
