@@ -226,7 +226,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       type ReviewEntry = typeof entries[number];
       const groupOf = (entry: ReviewEntry) => groupMode === 'year' ? entry.year + ' 年'
         : groupMode === 'subject' ? entry.subject : entry.subject + ' · ' + entry.topic;
-      const populate = (select: HTMLSelectElement | undefined, values: string[], allLabel: string) => {
+      const populate = (select: HTMLSelectElement | null | undefined, values: string[], allLabel: string) => {
         if (!select) return;
         const old = select.value;
         select.replaceChildren(new Option(allLabel, ''), ...values.map((value) => new Option(value, value)));
