@@ -542,9 +542,9 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       const stem = document.createElement('div');
       stem.className = 'practice408-stem';
       appendTextWithCode(stem, question.stem);
-      article.append(stem);
-
       const figurePath = state.figureManifest[`${question.year}-${question.qIndex}`];
+      const originalCrop = question.qIndex >= 41 && typeof figurePath === 'string' && /\.webp$/i.test(figurePath);
+      if (!originalCrop) article.append(stem);
       if (figurePath) {
         const figure = document.createElement('figure');
         figure.className = 'practice408-source-figure';
@@ -554,7 +554,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         image.loading = 'lazy';
         image.decoding = 'async';
         const caption = document.createElement('figcaption');
-        caption.textContent = '原卷题面 · 点击图片查看原图';
+        caption.textContent = /\.webp$/i.test(figurePath) ? '原卷题面 · 点击图片查看原图' : '参考重绘配图 · 点击放大';
         const imageLink = document.createElement('a');
         imageLink.className = 'study-original-image';
         imageLink.href = image.src;
@@ -564,6 +564,18 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         imageLink.append(image);
         figure.append(imageLink, caption);
         article.append(figure);
+        if (originalCrop) {
+          const fallback = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = '查看文字题面（核对或复制）';
+          fallback.append(summary, stem);
+          article.append(fallback);
+          image.addEventListener('error', () => {
+            figure.hidden = true;
+            fallback.open = true;
+            summary.textContent = '原卷图片加载失败 · 文字题面';
+          }, { once: true });
+        }
       }
 
       if (question.examType === 'choice' && question.options.length) {

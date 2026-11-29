@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate cropped original-question images for 408 questions that depend on figures.
+"""Generate original-question crops for all indexed comprehensive questions and visual choices.
 
 The crop metadata comes from WeatherCore/408's public exam archive index. The generated
 assets are question-level source crops (not reconstructed diagrams), so the figure stays
@@ -8,10 +8,8 @@ faithful to the original paper and cannot be lost by OCR/text conversion.
 
 from __future__ import annotations
 
-import io
 import json
 import re
-import shutil
 import urllib.request
 from pathlib import Path
 
@@ -89,7 +87,7 @@ def download(url: str) -> bytes:
 
 
 def exam_url(year: int) -> str:
-    folder = "2010-2019" if year <= 2019 else "2020-2025"
+    folder = "2009-2019" if year <= 2019 else "2020-2025"
     return f"{BASE}/data/exams/{folder}/{year}.pdf"
 
 
@@ -99,20 +97,21 @@ def render_crop(doc: fitz.Document, page_number: int, clip: list[float], destina
     if rect.is_empty or rect.width < 5 or rect.height < 5:
         raise ValueError(f"invalid crop {clip} on page {page_number}")
 
-    pix = page.get_pixmap(matrix=fitz.Matrix(2.0, 2.0), clip=rect, alpha=False, colorspace=fitz.csGRAY)
+    pix = page.get_pixmap(matrix=fitz.Matrix(3.0, 3.0), clip=rect, alpha=False, colorspace=fitz.csGRAY)
     image = Image.frombytes("L", (pix.width, pix.height), pix.samples)
     image = ImageOps.autocontrast(image)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    image.save(destination, "WEBP", quality=86, method=6)
+    image.save(destination, "WEBP", quality=92, method=4)
 
 
 def main() -> None:
     index = json.loads(download(INDEX_URL))
     required_ids = required_wrong_choice_ids()
     indexed_ids = {(int(q["year"]), int(q["number"])) for q in index["questions"]}
-    missing_ids = required_ids - indexed_ids
+    comprehensive_ids = {(year, number) for year in range(2009, 2026) for number in range(41, 48)}
+    missing_ids = (required_ids | comprehensive_ids) - indexed_ids
     if missing_ids:
-        raise ValueError(f"wrong-choice questions missing from source index: {sorted(missing_ids)}")
+        raise ValueError(f"required questions missing from source index: {sorted(missing_ids)}")
 
     # A matrix, resource-allocation table or code snippet can be essential even
     # when the source text does not contain words like "as shown in the figure".
@@ -122,16 +121,17 @@ def main() -> None:
         q for q in index["questions"]
         if 2009 <= int(q["year"]) <= 2025
         and (
-            VISUAL_RE.search(q.get("rawText", ""))
+            (int(q["year"]), int(q["number"])) in comprehensive_ids
+            or VISUAL_RE.search(q.get("rawText", ""))
             or (int(q["year"]), int(q["number"])) in required_ids
         )
     ]
 
-    if OUT.exists():
-        shutil.rmtree(OUT)
     OUT.mkdir(parents=True, exist_ok=True)
 
-    manifest: dict[str, str] = {}
+    # Preserve existing source images and diagram fallbacks.
+    manifest_path = OUT / "manifest.json"
+    manifest: dict[str, str] = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     by_year: dict[int, list[dict]] = {}
     for question in visual_questions:
         by_year.setdefault(int(question["year"]), []).append(question)
@@ -143,7 +143,9 @@ def main() -> None:
             for question in sorted(by_year[year], key=lambda q: int(q["number"])):
                 number = int(question["number"])
                 destination = OUT / str(year) / f"{number}.webp"
-                render_crop(doc, int(question["examPage"]), question["clip"], destination)
+                # Reuse existing choices; re-render every comprehensive crop at 216 dpi.
+                if number >= 41 or not destination.is_file():
+                    render_crop(doc, int(question["examPage"]), question["clip"], destination)
                 manifest[f"{year}-{number}"] = f"{year}/{number}.webp"
         finally:
             doc.close()
@@ -161,6 +163,12 @@ def main() -> None:
         destination.write_bytes(download(f"{EVERFLOW_2026_BASE}/{filename}"))
         manifest[f"2026-{number}"] = f"2026/{number}.svg"
 
+    missing_crops = [f"{year}-{number}" for year, number in sorted(comprehensive_ids)
+                     if not manifest.get(f"{year}-{number}", "").endswith(".webp")
+                     or not (OUT / manifest[f"{year}-{number}"]).is_file()]
+    if missing_crops:
+        raise ValueError(f"missing comprehensive source crops: {missing_crops}")
+
     (OUT / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -170,7 +178,7 @@ def main() -> None:
         "These files are source-question crops for study/reference; do not treat OCR text as authoritative.\n",
         encoding="utf-8",
     )
-    print(f"generated {len(manifest)} original-question crops, including {len(required_ids)} wrong choices")
+    print(f"verified {len(comprehensive_ids)} comprehensive source crops (2009–2025); {len(manifest)} total figure entries")
 
 
 if __name__ == "__main__":

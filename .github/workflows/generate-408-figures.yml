@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: generate-408-figures
@@ -40,3 +41,8 @@ jobs:
             git commit -m "chore: generate 408 source figure crops"
             git push
           fi
+      # GITHUB_TOKEN pushes do not trigger another push workflow.
+      - name: Deploy updated source figures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main

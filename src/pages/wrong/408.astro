@@ -242,6 +242,12 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       // are standalone diagrams. Only the former replace the text by default.
       const originalCrop = typeof figurePath === 'string' && /\.webp$/i.test(figurePath);
       if (!originalCrop) article.append(body);
+      if (question.examType === 'comprehensive' && !originalCrop) {
+        const warning = document.createElement('p');
+        warning.className = 'review-history';
+        warning.textContent = '完整原卷截图尚不可用，暂保留文字题面与已有配图。';
+        article.append(warning);
+      }
 
       if (figurePath) {
         const figure = document.createElement('figure');
@@ -249,6 +255,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         const image = document.createElement('img');
         image.alt = `${question.year} 年 408 第 ${question.qIndex} 题原卷题面（含图）`;
         image.loading = 'lazy';
+        image.decoding = 'async';
         const imageLink = document.createElement('a');
         imageLink.className = 'study-original-image';
         imageLink.href = `${assetBase}/${figurePath}`;
@@ -257,7 +264,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         imageLink.setAttribute('aria-label', '在新标签页查看原卷图片');
         imageLink.append(image);
         const caption = document.createElement('figcaption');
-        caption.textContent = '原卷题面 · 点击图片查看原图';
+        caption.textContent = originalCrop ? '原卷题面 · 点击图片查看原图' : '参考重绘配图 · 点击放大';
         figure.append(imageLink, caption);
         article.append(figure);
         if (originalCrop) {
@@ -266,7 +273,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           const fallback = document.createElement('details');
           fallback.className = 'review-text-fallback';
           const summary = document.createElement('summary');
-          summary.textContent = '查看文字题面（截图不全时展开）';
+          summary.textContent = '查看文字题面（核对或复制）';
           fallback.append(summary, body);
           article.append(fallback);
           image.addEventListener('error', () => {
