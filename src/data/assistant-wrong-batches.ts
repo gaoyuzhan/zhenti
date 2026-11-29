@@ -18,7 +18,7 @@ export type AssistantWrongBatch<T> = {
  * Each browser imports a batch at most once, so users can still remove an item
  * from their local wrong-book without old batches re-adding it on every visit.
  *
- * Only confirmed question numbers are included. For 2011 math-II, only question 22 is confirmed in the available review.
+ * Confirmed errors and explicitly requested priority review items are included. Earlier batches remain intact.
  * The 2011 CS408 choice error numbers are now confirmed by the user.
  */
 export const assistantMathTwoWrongBatches: readonly AssistantWrongBatch<AssistantMathTwoWrongItem>[] = [
@@ -148,6 +148,27 @@ export const assistantMathTwoWrongBatches: readonly AssistantWrongBatch<Assistan
       { year: 2012, question: 20 },
       { year: 2012, question: 21 },
       { year: 2012, question: 22 },
+    ],
+  },
+  {
+    id: 'math2-full-review-20261129',
+    // 125 confirmed wrong/partially wrong questions; 2019 Q22 and Q23 are priority review, exact lost marks pending.
+    items: [
+      { year: 2011, question: 3 }, { year: 2011, question: 6 }, { year: 2011, question: 9 }, { year: 2011, question: 13 }, { year: 2011, question: 16 }, { year: 2011, question: 18 }, { year: 2011, question: 19 }, { year: 2011, question: 20 },
+      { year: 2012, question: 3 }, { year: 2012, question: 12 }, { year: 2012, question: 13 }, { year: 2012, question: 14 }, { year: 2012, question: 18 }, { year: 2012, question: 19 }, { year: 2012, question: 20 }, { year: 2012, question: 21 }, { year: 2012, question: 22 },
+      { year: 2013, question: 3 }, { year: 2013, question: 10 }, { year: 2013, question: 13 }, { year: 2013, question: 14 }, { year: 2013, question: 18 }, { year: 2013, question: 19 }, { year: 2013, question: 20 }, { year: 2013, question: 21 }, { year: 2013, question: 22 }, { year: 2013, question: 23 },
+      { year: 2014, question: 7 }, { year: 2014, question: 8 }, { year: 2014, question: 10 }, { year: 2014, question: 12 }, { year: 2014, question: 13 }, { year: 2014, question: 14 }, { year: 2014, question: 16 }, { year: 2014, question: 17 }, { year: 2014, question: 18 }, { year: 2014, question: 20 }, { year: 2014, question: 21 },
+      { year: 2015, question: 2 }, { year: 2015, question: 3 }, { year: 2015, question: 12 }, { year: 2015, question: 14 }, { year: 2015, question: 18 }, { year: 2015, question: 19 }, { year: 2015, question: 21 }, { year: 2015, question: 22 }, { year: 2015, question: 23 },
+      { year: 2016, question: 3 }, { year: 2016, question: 5 }, { year: 2016, question: 9 }, { year: 2016, question: 11 }, { year: 2016, question: 13 }, { year: 2016, question: 16 }, { year: 2016, question: 18 }, { year: 2016, question: 19 }, { year: 2016, question: 21 }, { year: 2016, question: 23 },
+      { year: 2017, question: 19 },
+      { year: 2019, question: 10 }, { year: 2019, question: 15 }, { year: 2019, question: 19 }, { year: 2019, question: 20 }, { year: 2019, question: 22 }, { year: 2019, question: 23 },
+      { year: 2020, question: 2 }, { year: 2020, question: 5 }, { year: 2020, question: 6 }, { year: 2020, question: 15 }, { year: 2020, question: 18 }, { year: 2020, question: 19 }, { year: 2020, question: 20 }, { year: 2020, question: 21 }, { year: 2020, question: 22 },
+      { year: 2021, question: 1 }, { year: 2021, question: 4 }, { year: 2021, question: 9 }, { year: 2021, question: 11 }, { year: 2021, question: 14 }, { year: 2021, question: 15 }, { year: 2021, question: 16 }, { year: 2021, question: 18 }, { year: 2021, question: 19 }, { year: 2021, question: 20 }, { year: 2021, question: 21 },
+      { year: 2022, question: 1 }, { year: 2022, question: 3 }, { year: 2022, question: 12 }, { year: 2022, question: 13 }, { year: 2022, question: 18 }, { year: 2022, question: 19 }, { year: 2022, question: 20 }, { year: 2022, question: 21 },
+      { year: 2023, question: 3 }, { year: 2023, question: 12 }, { year: 2023, question: 15 }, { year: 2023, question: 18 },
+      { year: 2024, question: 1 }, { year: 2024, question: 4 }, { year: 2024, question: 5 }, { year: 2024, question: 7 }, { year: 2024, question: 9 }, { year: 2024, question: 10 }, { year: 2024, question: 11 }, { year: 2024, question: 14 }, { year: 2024, question: 15 }, { year: 2024, question: 16 }, { year: 2024, question: 18 }, { year: 2024, question: 20 }, { year: 2024, question: 21 },
+      { year: 2025, question: 7 }, { year: 2025, question: 13 }, { year: 2025, question: 15 }, { year: 2025, question: 20 }, { year: 2025, question: 21 }, { year: 2025, question: 22 },
+      { year: 2026, question: 3 }, { year: 2026, question: 4 }, { year: 2026, question: 5 }, { year: 2026, question: 7 }, { year: 2026, question: 10 }, { year: 2026, question: 13 }, { year: 2026, question: 16 }, { year: 2026, question: 18 }, { year: 2026, question: 19 }, { year: 2026, question: 20 }, { year: 2026, question: 21 }, { year: 2026, question: 22 },
     ],
   },
 ];

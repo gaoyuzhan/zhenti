@@ -12,7 +12,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         <div class="wrong-sidebar-inner">
           <h2>目录</h2>
           <a href={`${siteBase}/books/math-two-exams/`}>返回数学二真题 <span>套卷</span></a>
-          <p class="wrong-nav-label">错题年份</p>
+          <p class="wrong-nav-label">当前分组目录</p>
           <nav class="wrong-year-nav" data-wrong-year-nav></nav>
         </div>
       </aside>
@@ -27,6 +27,19 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
             <button type="button" data-view-all>全部错题 <span data-count-all>0</span></button>
             <button type="button" data-view-repeat>二重错题 <span data-count-repeat>0</span></button>
           </div>
+          <div class="wrong-view-switch" role="group" aria-label="分组方式">
+            <button type="button" data-group="topic" aria-pressed="true" class="is-active">按专题</button>
+            <button type="button" data-group="subject" aria-pressed="false">按科目</button>
+            <button type="button" data-group="year" aria-pressed="false">按年份</button>
+          </div>
+          <div class="review-filters">
+            <label>科目<select data-filter-subject><option value="">全部科目</option></select></label>
+            <label>专题<select data-filter-topic><option value="">全部专题</option></select></label>
+            <label>年份<select data-filter-year><option value="">全部年份</option></select></label>
+            <label>题型<select data-filter-type><option value="">全部题型</option><option value="choice">选择题</option><option value="fill">填空题</option><option value="written">解答题</option></select></label>
+            <button type="button" data-reset-filters>清除筛选</button>
+          </div>
+          <p data-filter-count role="status"></p>
         </header>
         <div class="wrong-list" data-wrong-list></div>
         <div class="wrong-empty" data-wrong-empty hidden>
@@ -38,6 +51,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
 
   <script>
     import { assistantMathTwoWrongBatches } from '../../data/assistant-wrong-batches';
+    import { getMathTwoReviewTopic, mathTwoReviewNotes } from '../../data/math-two-review-plan';
     import { getMathTwoChoiceAnswer } from '../../data/math-two-answer-key';
     import { getMathTwoWrittenAnswerReference } from '../../data/math-two-written-answers';
     import { createSubjectivePractice } from '../../lib/subjective-practice';
@@ -61,6 +75,16 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     const allCount = root?.querySelector<HTMLElement>('[data-count-all]');
     const repeatCount = root?.querySelector<HTMLElement>('[data-count-repeat]');
     let viewMode: 'all' | 'repeat' = new URLSearchParams(window.location.search).get('tier') === '2' ? 'repeat' : 'all';
+
+    type GroupMode = 'topic' | 'subject' | 'year';
+    let groupMode: GroupMode = 'topic';
+    const subjectFilter = root?.querySelector<HTMLSelectElement>('[data-filter-subject]');
+    const topicFilter = root?.querySelector<HTMLSelectElement>('[data-filter-topic]');
+    const yearFilter = root?.querySelector<HTMLSelectElement>('[data-filter-year]');
+    const typeFilter = root?.querySelector<HTMLSelectElement>('[data-filter-type]');
+    const filterCount = root?.querySelector<HTMLElement>('[data-filter-count]');
+    const subjectOrder = ['高等数学', '线性代数', '待分类'];
+    const typeLabels: Record<string, string> = { choice: '选择题', fill: '填空题', written: '解答题', unknown: '题型待核对' };
 
     const readKeys = (): string[] => {
       try {
@@ -99,7 +123,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     const chapterUrl = (sourcePath: string) =>
       `${siteBase}/books/math-two-exams/${sourcePath.replace(/\.(?:md|markdown)$/i, '')}/`;
 
-    const extractQuestion = (doc: Document, headingId: string) => {
+    const extractQuestion = (doc: Document, headingId: string, sourcePath: string) => {
       const heading = doc.getElementById(headingId);
       if (!heading || heading.tagName !== 'H3') return null;
       const body = document.createElement('div');
@@ -109,6 +133,13 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         body.append(node.cloneNode(true));
         node = node.nextElementSibling;
       }
+      const sourceUrl = new URL(chapterUrl(sourcePath), window.location.origin);
+      body.querySelectorAll<HTMLImageElement>('img[src]').forEach((img) => {
+        const src = img.getAttribute('src');
+        if (src) img.src = new URL(src, sourceUrl).href;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+      });
       return { title: heading.textContent?.trim() || '题目', body };
     };
 
@@ -161,9 +192,9 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       if (empty) empty.hidden = keys.length > 0;
       if (!list || !yearNav) return;
 
-      const entries = keys.map(parseKey);
-      const bySource = new Map<string, typeof entries>();
-      entries.forEach((entry) => {
+      const baseEntries = keys.map(parseKey);
+      const bySource = new Map<string, typeof baseEntries>();
+      baseEntries.forEach((entry) => {
         const group = bySource.get(entry.sourcePath) ?? [];
         group.push(entry);
         bySource.set(entry.sourcePath, group);
@@ -178,6 +209,33 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           loaded.set(sourcePath, new DOMParser().parseFromString(html, 'text/html'));
         } catch {}
       }));
+
+      const entries = baseEntries.map((entry) => {
+        const heading = loaded.get(entry.sourcePath)?.getElementById(entry.headingId);
+        const number = Number(heading?.textContent?.trim().match(/^第\s*(\d+)\s*题/)?.[1] ?? entry.headingId.match(/\d+/)?.[0]);
+        const year = Number(entry.year);
+        const classification = getMathTwoReviewTopic(year, number);
+        let sectionHeading = heading?.previousElementSibling;
+        while (sectionHeading && sectionHeading.tagName !== 'H2') sectionHeading = sectionHeading.previousElementSibling;
+        const sectionTitle = sectionHeading?.textContent ?? '';
+        const type = /选择题/.test(sectionTitle) || getMathTwoChoiceAnswer(year, number) ? 'choice'
+          : /填空题/.test(sectionTitle) || (year >= 2009 && (year >= 2021 ? number >= 11 && number <= 16 : number >= 9 && number <= 14)) ? 'fill'
+          : /解答题|计算题/.test(sectionTitle) || Number.isInteger(number) ? 'written' : 'unknown';
+        return { ...entry, number, type, ...classification, reviewNote: mathTwoReviewNotes[year + '-' + number] };
+      });
+      type ReviewEntry = typeof entries[number];
+      const groupOf = (entry: ReviewEntry) => groupMode === 'year' ? entry.year + ' 年'
+        : groupMode === 'subject' ? entry.subject : entry.subject + ' · ' + entry.topic;
+      const populate = (select: HTMLSelectElement | undefined, values: string[], allLabel: string) => {
+        if (!select) return;
+        const old = select.value;
+        select.replaceChildren(new Option(allLabel, ''), ...values.map((value) => new Option(value, value)));
+        if (values.includes(old)) select.value = old;
+      };
+      populate(subjectFilter, [...new Set(entries.map((entry) => entry.subject))].sort((a, b) => subjectOrder.indexOf(a) - subjectOrder.indexOf(b)), '全部科目');
+      populate(yearFilter, [...new Set(entries.map((entry) => entry.year))].sort((a, b) => Number(a) - Number(b)), '全部年份');
+      const updateTopics = () => populate(topicFilter, [...new Set(entries.filter((entry) => !subjectFilter?.value || entry.subject === subjectFilter.value).map((entry) => entry.topic))].sort((a, b) => a.localeCompare(b, 'zh-CN')), '全部专题');
+      updateTopics();
 
       const updateCounters = () => {
         const active = new Set(readKeys());
@@ -194,51 +252,116 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         repeatButton?.setAttribute('aria-pressed', String(viewMode === 'repeat'));
       };
 
+      let sectionEntries: { section: HTMLElement; button: HTMLButtonElement }[] = [];
+      let activeEntry: typeof sectionEntries[number] | undefined;
+      let scrollFrame = 0;
+      const sidebarScroll = root?.querySelector<HTMLElement>('.wrong-sidebar-inner');
+      const setActiveSection = (entry: typeof sectionEntries[number] | undefined) => {
+        if (!entry || activeEntry === entry) return;
+        activeEntry = entry;
+        sectionEntries.forEach((item) => {
+          const active = item === entry;
+          item.button.classList.toggle('is-active', active);
+          if (active) item.button.setAttribute('aria-current', 'location');
+          else item.button.removeAttribute('aria-current');
+        });
+        const scroller = window.matchMedia('(max-width: 700px)').matches ? yearNav : sidebarScroll;
+        if (!scroller) return;
+        const outer = scroller.getBoundingClientRect();
+        const inner = entry.button.getBoundingClientRect();
+        if (scroller === yearNav) {
+          if (inner.left < outer.left + 6) scroller.scrollLeft += inner.left - outer.left - 6;
+          else if (inner.right > outer.right - 6) scroller.scrollLeft += inner.right - outer.right + 6;
+        } else {
+          if (inner.top < outer.top + 8) scroller.scrollTop += inner.top - outer.top - 8;
+          else if (inner.bottom > outer.bottom - 8) scroller.scrollTop += inner.bottom - outer.bottom + 8;
+        }
+      };
+      const syncActiveSection = () => {
+        scrollFrame = 0;
+        if (!sectionEntries.length) return;
+        const activationLine = Math.min(120, window.innerHeight * 0.24);
+        let current = sectionEntries[0];
+        for (const entry of sectionEntries) {
+          if (entry.section.getBoundingClientRect().top > activationLine) break;
+          current = entry;
+        }
+        const scrolling = document.scrollingElement;
+        if (scrolling && scrolling.scrollTop > 0 && scrolling.scrollHeight - scrolling.clientHeight - scrolling.scrollTop <= 3) current = sectionEntries[sectionEntries.length - 1];
+        setActiveSection(current);
+      };
+      const scheduleScrollSync = () => { if (!scrollFrame) scrollFrame = window.requestAnimationFrame(syncActiveSection); };
+      window.addEventListener('scroll', scheduleScrollSync, { passive: true });
+      window.addEventListener('resize', scheduleScrollSync, { passive: true });
+      if (list && typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleScrollSync).observe(list);
+
       const renderView = () => {
+        sectionEntries = [];
+        activeEntry = undefined;
         list?.replaceChildren();
         yearNav?.replaceChildren();
         const active = new Set(readKeys());
         const repeat = readPracticeIds(repeatStorageKey);
         const visible = entries
-          .filter((entry) => active.has(entry.key) && (viewMode === 'all' || repeat.has(entry.key)))
-          .sort((a, b) => Number(a.year) - Number(b.year) || a.key.localeCompare(b.key, 'zh-CN', { numeric: true }));
+          .filter((entry) => active.has(entry.key) && (viewMode === 'all' || repeat.has(entry.key))
+            && (!subjectFilter?.value || entry.subject === subjectFilter.value)
+            && (!topicFilter?.value || entry.topic === topicFilter.value)
+            && (!yearFilter?.value || entry.year === yearFilter.value)
+            && (!typeFilter?.value || entry.type === typeFilter.value))
+          .sort((a, b) => {
+            if (groupMode !== 'year') {
+              const subject = subjectOrder.indexOf(a.subject) - subjectOrder.indexOf(b.subject);
+              if (subject) return subject;
+              if (groupMode === 'topic') {
+                const topic = a.topic.localeCompare(b.topic, 'zh-CN');
+                if (topic) return topic;
+              }
+            }
+            return Number(a.year) - Number(b.year) || a.number - b.number || a.key.localeCompare(b.key, 'zh-CN', { numeric: true });
+          });
         updateCounters();
+        if (filterCount) filterCount.textContent = '当前显示 ' + visible.length + ' 道 · ' + ({ topic: '专题分组', subject: '科目分组', year: '年份分组' }[groupMode]);
         if (empty) {
           empty.hidden = visible.length > 0;
-          empty.textContent = viewMode === 'repeat'
+          empty.textContent = subjectFilter?.value || topicFilter?.value || yearFilter?.value || typeFilter?.value ? '当前筛选没有题目，请调整筛选条件。' : viewMode === 'repeat'
             ? '还没有二重错题。选择题自动判错；主观题复习时选择二、三或四档会记录再次做错。'
             : '还没有数学二错题。回到数学二真题页作答或手动标记错题即可。';
         }
         if (!visible.length || !list || !yearNav) return;
         const sections = new Map<string, HTMLElement>();
-        const years = [...new Set(visible.map((entry) => entry.year))].sort((a, b) => Number(a) - Number(b));
-        years.forEach((year, index) => {
+        const grouped = new Map<string, ReviewEntry[]>();
+        visible.forEach((entry) => {
+          const key = groupOf(entry);
+          const group = grouped.get(key) ?? [];
+          group.push(entry);
+          grouped.set(key, group);
+        });
+        grouped.forEach((items, group) => {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'wrong-year-button';
-          button.textContent = year;
-          button.dataset.year = year;
-          if (index === 0) button.classList.add('is-active');
-          button.addEventListener('click', () => {
-            yearNav.querySelectorAll('.wrong-year-button').forEach((item) => item.classList.toggle('is-active', item === button));
-            sections.get(year)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          });
-          yearNav.append(button);
+          button.textContent = group + ' · ' + items.length;
           const section = document.createElement('section');
           section.className = 'wrong-year-section';
-          section.dataset.yearSection = year;
           const h2 = document.createElement('h2');
           h2.className = 'wrong-year-heading';
-          h2.textContent = year + ' 年';
+          h2.textContent = group + '（' + items.length + '）';
           section.append(h2);
-          sections.set(year, section);
+          sections.set(group, section);
+          sectionEntries.push({ section, button });
+          button.addEventListener('click', () => {
+            setActiveSection(sectionEntries.find((item) => item.section === section));
+            section.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+            scheduleScrollSync();
+          });
+          yearNav.append(button);
           list.append(section);
         });
 
         visible.forEach((entry) => {
           const sourceDoc = loaded.get(entry.sourcePath);
-          const extracted = sourceDoc ? extractQuestion(sourceDoc, entry.headingId) : null;
-          const section = sections.get(entry.year);
+          const extracted = sourceDoc ? extractQuestion(sourceDoc, entry.headingId, entry.sourcePath) : null;
+          const section = sections.get(groupOf(entry));
           if (!section) return;
 
           const article = document.createElement('article');
@@ -247,7 +370,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           const head = document.createElement('div');
           head.className = 'wrong-question-head';
           const title = document.createElement('h3');
-          title.textContent = extracted?.title ?? entry.headingId;
+          title.textContent = entry.year + ' 年 · ' + (extracted?.title ?? entry.headingId);
 
           const actions = document.createElement('div');
           actions.className = 'wrong-question-actions';
@@ -267,13 +390,23 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           actions.append(source, remove);
           head.append(title, actions);
           article.append(head);
+          const meta = document.createElement('p');
+          meta.className = 'review-question-meta';
+          meta.textContent = [entry.subject, entry.topic, typeLabels[entry.type]].join(' · ');
+          article.append(meta);
+          if (entry.reviewNote) {
+            const note = document.createElement('p');
+            note.className = 'review-history';
+            note.textContent = '复盘重点：' + entry.reviewNote;
+            article.append(note);
+          }
 
           let hasChoicePractice = false;
           if (extracted) {
             article.append(extracted.body);
             const optionsEnd = findMathChoiceEnd([...extracted.body.children]);
             const questionNumber = Number(extracted.title.match(/^第\s*(\d+)\s*题/)?.[1]);
-            if (optionsEnd && Number.isInteger(questionNumber)) {
+            if ((optionsEnd || entry.type === 'choice') && Number.isInteger(questionNumber)) {
               hasChoicePractice = true;
               article.append(createChoicePractice({
                 id: entry.key,
@@ -312,6 +445,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           }));
           section.append(article);
         });
+        scheduleScrollSync();
       };
 
       const changeView = (next: 'all' | 'repeat') => {
@@ -324,9 +458,50 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       };
       allButton?.addEventListener('click', () => changeView('all'));
       repeatButton?.addEventListener('click', () => changeView('repeat'));
+      root?.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((button) => button.addEventListener('click', () => {
+        const next = button.dataset.group;
+        if (next !== 'topic' && next !== 'subject' && next !== 'year') return;
+        groupMode = next;
+        root.querySelectorAll('[data-group]').forEach((item) => {
+          item.classList.toggle('is-active', item === button);
+          item.setAttribute('aria-pressed', String(item === button));
+        });
+        renderView();
+      }));
+      subjectFilter?.addEventListener('change', () => { updateTopics(); renderView(); });
+      [topicFilter, yearFilter, typeFilter].forEach((el) => el?.addEventListener('change', renderView));
+      root?.querySelector('[data-reset-filters]')?.addEventListener('click', () => {
+        [subjectFilter, topicFilter, yearFilter, typeFilter].forEach((el) => { if (el) el.value = ''; });
+        updateTopics();
+        renderView();
+      });
       renderView();
     }
 
     void renderWrongBook();
   </script>
+  <style is:global>
+    :root:not([data-theme='dark']):has([data-math-wrong-book]) {
+      --paper: #faf5e9;
+      --rail: #f3ecdc;
+      --support: #f3ecdc;
+      --panel: #fcf8ee;
+      --control: #fffaf0;
+      --line: #e5dccb;
+      --line-strong: #d5c8b4;
+      --hover: #eee5d4;
+      --active: #e9dfcc;
+      --accent: #77634b;
+    }
+    .review-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-top:16px; align-items:end; }
+    .review-filters label { display:grid; gap:5px; min-width:0; color:var(--secondary); font-size:12px; font-weight:650; }
+    .review-filters select,.review-filters button { width:100%; min-width:0; min-height:40px; padding:7px 9px; color:var(--ink); background:var(--paper); border:1px solid var(--line-strong); border-radius:7px; font:inherit; }
+    .review-filters button { cursor:pointer; font-size:13px; }
+    .review-filters select:focus-visible,.review-filters button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .review-question-meta { color:var(--muted); font-size:12px; margin:0 0 10px; }
+    .review-history { font-size:13px; line-height:1.6; color:var(--secondary); padding:8px 12px; border-left:2px solid var(--line-strong); margin:8px 0 12px; }
+    [data-math-wrong-book] .wrong-year-button { white-space:normal; overflow-wrap:anywhere; }
+    [data-math-wrong-book] .wrong-question { scroll-margin-top:16px; }
+    @media(max-width:700px) { [data-math-wrong-book] .wrong-year-button { max-width:230px; } }
+  </style>
 </ReaderLayout>
