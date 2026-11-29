@@ -147,6 +147,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     import { getVerified408ChoiceAnswer } from '../data/408-answer-key';
     import { createSubjectivePractice } from '../lib/subjective-practice';
     import { mount408InlineAnswer } from '../lib/408-inline-answer';
+    import { append408QuestionContext } from '../lib/408-question-context';
     import { readPracticeIds, savePracticeIds } from '../lib/choice-practice';
 
     const DATA_SOURCES = [
@@ -539,6 +540,15 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       actions.append(wrongButton, favoriteButton);
       header.append(actions);
       article.append(header);
+
+      append408QuestionContext(article, {
+        year: question.year,
+        number: question.qIndex,
+        assetBase: ASSET_BASE,
+        manifest: state.figureManifest,
+        getStem: number => state.questions.find(q => q.year === question.year && q.qIndex === number)?.stem,
+        renderStem: appendTextWithCode
+      });
 
       const stem = document.createElement('div');
       stem.className = 'practice408-stem';

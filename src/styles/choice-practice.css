@@ -260,3 +260,13 @@ main.practice408 .practice408-answer-body,
 .inline-408-answer-source { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
 .inline-answer-fraction { display: inline-flex; vertical-align: middle; flex-direction: column; text-align: center; margin: 0 3px; }
 .inline-answer-fraction > span:first-child { border-bottom: 1px solid currentColor; }
+
+/* Shared original-paper context for cross-question dependencies. */
+.question408-context { margin: 12px 0 18px; padding: 12px 14px; border: 1px solid var(--line, #d9cbb1); border-left: 3px solid var(--accent, #92734b); border-radius: 8px; background: var(--support, #f4eddd); }
+.question408-context > summary { cursor: pointer; font-weight: 650; }
+.question408-context h4 { margin: 14px 0 7px; font-size: 14px; }
+.question408-context-hint, .question408-context figcaption { color: var(--muted, #756b5b); font-size: 12px; line-height: 1.6; margin: 7px 0; }
+.question408-context figure { margin: 8px 0 12px; }
+.question408-context img { display: block; width: 100%; height: auto; max-width: 100%; }
+.question408-context-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.question408-context details > summary { cursor: pointer; font-size: 13px; }

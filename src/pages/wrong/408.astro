@@ -57,6 +57,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     import { createChoicePractice, readPracticeIds, savePracticeIds } from '../../lib/choice-practice';
     import { createSubjectivePractice } from '../../lib/subjective-practice';
     import { mount408InlineAnswer } from '../../lib/408-inline-answer';
+    import { append408QuestionContext } from '../../lib/408-question-context';
     import { createQuestionNoteEditor } from '../../lib/wrong-note-editor';
 
     const DATA_SOURCES = [
@@ -195,7 +196,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       };
     }
 
-    function renderQuestion(question, manifest, wrongSet, section, onRemove, onGraded) {
+    function renderQuestion(question, manifest, wrongSet, section, onRemove, onGraded, allQuestions) {
       const article = document.createElement('article');
       article.className = 'wrong-question';
 
@@ -233,6 +234,15 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         note.textContent = '复盘重点：' + question.review.note;
         article.append(note);
       }
+
+      append408QuestionContext(article, {
+        year: question.year,
+        number: question.qIndex,
+        assetBase,
+        manifest,
+        getStem: number => allQuestions.find(q => q.year === question.year && q.qIndex === number)?.stem,
+        renderStem: appendTextWithCode
+      });
 
       const body = document.createElement('div');
       body.className = 'wrong-question-body';
@@ -531,7 +541,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           list.append(section);
         });
         grouped.forEach((items, key) => items.forEach(question =>
-          renderQuestion(question, manifest, wrongSet, sections.get(key), renderView, updateCounters)
+          renderQuestion(question, manifest, wrongSet, sections.get(key), renderView, updateCounters, allQuestions)
         ));
         scheduleScrollSync();
       };
