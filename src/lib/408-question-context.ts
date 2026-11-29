@@ -23,6 +23,7 @@ type ContextConfig = {
   number: number;
   assetBase: string;
   manifest: Record<string, string>;
+  coverage?: Record<string, { complete?: boolean }>;
   getStem: (number: number) => string | undefined;
   renderStem: (target: HTMLElement, text: string) => void;
 };
@@ -44,9 +45,12 @@ export function append408QuestionContext(article: HTMLElement, config: ContextCo
     const heading = document.createElement('h4');
     heading.textContent = config.year + '年 · 第' + number + '题（共享题面）';
     details.append(heading);
-    const path = config.manifest[config.year + '-' + number];
+    const key = config.year + '-' + number;
+    const path = config.manifest[key];
+    const audit = config.coverage?.[key];
     const stem = config.getStem(number);
-    const crop = typeof path === 'string' && /\\.webp$/i.test(path);
+    const original = typeof path === 'string' && /\.webp$/i.test(path);
+    const crop = original && audit?.complete === true;
     const body = document.createElement('div');
     body.className = 'question408-context-text';
     if (stem) config.renderStem(body, stem);
@@ -54,23 +58,23 @@ export function append408QuestionContext(article: HTMLElement, config: ContextCo
     if (!crop) {
       const warning = document.createElement('p');
       warning.className = 'question408-context-hint';
-      warning.textContent = '完整原卷截图暂缺，以下保留已有文字题面及重绘配图。';
+      warning.textContent = '前题原图完整性未通过检查，已保留文字题面和可用配图。';
       details.append(warning, body);
     }
     if (path) {
       const figure = document.createElement('figure');
       const link = document.createElement('a');
-      link.href = config.assetBase + '/' + path;
+      link.href = config.assetBase + '/' + path + (audit ? '?v=full2' : '');
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       const image = document.createElement('img');
-      image.alt = config.year + '年第' + number + '题共享' + (crop ? '原卷题面' : '重绘配图');
+      image.alt = config.year + '年第' + number + '题共享' + (original ? '原卷题面' : '重绘配图');
       image.loading = 'lazy';
       image.decoding = 'async';
       link.append(image);
       figure.append(link);
       const caption = document.createElement('figcaption');
-      caption.textContent = crop ? '前题原卷截图 · 点击放大' : '前题参考配图 · 点击放大';
+      caption.textContent = crop ? '前题完整原卷截图 · 点击放大' : '前题参考图 · 点击放大';
       figure.append(caption);
       details.append(figure);
       if (crop) {

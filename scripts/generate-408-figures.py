@@ -15,6 +15,7 @@ from pathlib import Path
 
 import fitz  # PyMuPDF
 from PIL import Image, ImageOps
+from exam_crop_boundaries import find_anchors, question_regions, render_regions, self_test
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public" / "408-assets" / "figures"
@@ -106,7 +107,11 @@ def render_crop(doc: fitz.Document, page_number: int, clip: list[float], destina
 
 def main() -> None:
     index = json.loads(download(INDEX_URL))
+    self_test()
     required_ids = required_wrong_choice_ids()
+    # Include every current review-plan choice, not just the original 131.
+    review_source = (ROOT / 'src/data/408-review-plan.ts').read_text(encoding='utf-8')
+    required_ids |= {(int(y), int(n)) for y, n in re.findall(r'"year"\s*:\s*(\d+)\s*,\s*"question"\s*:\s*(\d+)', review_source) if int(y) <= 2025 and int(n) <= 40}
     indexed_ids = {(int(q["year"]), int(q["number"])) for q in index["questions"]}
     comprehensive_ids = {(year, number) for year in range(2009, 2026) for number in range(41, 48)}
     missing_ids = (required_ids | comprehensive_ids) - indexed_ids
@@ -132,6 +137,13 @@ def main() -> None:
     # Preserve existing source images and diagram fallbacks.
     manifest_path = OUT / "manifest.json"
     manifest: dict[str, str] = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    # Preserve and re-render all existing original screenshots, even if a prior
+    # release selected them with different criteria.
+    selected = {(int(q['year']), int(q['number'])) for q in visual_questions}
+    selected |= {(int(k.split('-')[0]), int(k.split('-')[1])) for k, v in manifest.items() if v.endswith('.webp')}
+    visual_questions = [q for q in index['questions'] if (int(q['year']), int(q['number'])) in selected]
+    coverage = {}
+    anchor_audit = {}
     by_year: dict[int, list[dict]] = {}
     for question in visual_questions:
         by_year.setdefault(int(question["year"]), []).append(question)
@@ -140,13 +152,20 @@ def main() -> None:
         pdf_bytes = download(exam_url(year))
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
         try:
-            for question in sorted(by_year[year], key=lambda q: int(q["number"])):
-                number = int(question["number"])
-                destination = OUT / str(year) / f"{number}.webp"
-                # Reuse existing choices; re-render every comprehensive crop at 216 dpi.
-                if number >= 41 or not destination.is_file():
-                    render_crop(doc, int(question["examPage"]), question["clip"], destination)
-                manifest[f"{year}-{number}"] = f"{year}/{number}.webp"
+            all_questions = [q for q in index['questions'] if int(q['year']) == year]
+            lookup = {int(q['number']): q for q in all_questions}
+            anchors = find_anchors(doc, all_questions)
+            anchor_audit[str(year)] = {'found': len(anchors), 'missing': sorted(set(range(1, 48)) - set(anchors))}
+            for question in sorted(by_year[year], key=lambda q: int(q['number'])):
+                number = int(question['number'])
+                destination = OUT / str(year) / f'{number}.webp'
+                regions, exact = question_regions(doc, number, anchors, lookup)
+                key = f'{year}-{number}'
+                coverage[key] = render_regions(doc, regions, destination, number, exact)
+                manifest[key] = f'{year}/{number}.webp'
+                if not coverage[key]['complete']:
+                    print(f'NEEDS REVIEW {key}: {coverage[key]}')
+            print(f'{year}: {len(anchors)}/47 question starts, {len(by_year[year])} images')
         finally:
             doc.close()
 
@@ -169,6 +188,9 @@ def main() -> None:
     if missing_crops:
         raise ValueError(f"missing comprehensive source crops: {missing_crops}")
 
+    # The UI hides text only after a new crop passes the conservative checks.
+    (OUT / 'coverage.json').write_text(json.dumps({'version': 2, 'anchors': anchor_audit, 'items': coverage}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(f"Crop audit: {sum(item['complete'] for item in coverage.values())}/{len(coverage)} complete; {sum(not item['complete'] for item in coverage.values())} retain text fallback")
     (OUT / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",

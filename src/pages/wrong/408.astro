@@ -137,10 +137,14 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
 
     async function fetchManifest() {
       try {
-        const response = await fetch(`${assetBase}/manifest.json`, { cache: 'no-store' });
-        return response.ok ? await response.json() : {};
+        const [response, audit] = await Promise.all([
+          fetch(`${assetBase}/manifest.json`, { cache: 'no-store' }),
+          fetch(`${assetBase}/coverage.json`, { cache: 'no-store' }).catch(() => null)
+        ]);
+        const coverage = audit?.ok ? await audit.json().catch(() => ({})) : {};
+        return { images: response.ok ? await response.json() : {}, coverage: coverage.version === 2 ? coverage.items : {} };
       } catch {
-        return {};
+        return { images: {}, coverage: {} };
       }
     }
 
@@ -196,7 +200,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       };
     }
 
-    function renderQuestion(question, manifest, wrongSet, section, onRemove, onGraded, allQuestions) {
+    function renderQuestion(question, manifest, coverage, wrongSet, section, onRemove, onGraded, allQuestions) {
       const article = document.createElement('article');
       article.className = 'wrong-question';
 
@@ -240,6 +244,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         number: question.qIndex,
         assetBase,
         manifest,
+        coverage,
         getStem: number => allQuestions.find(q => q.year === question.year && q.qIndex === number)?.stem,
         renderStem: appendTextWithCode
       });
@@ -248,15 +253,18 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       body.className = 'wrong-question-body';
       appendTextWithCode(body, question.stem);
 
-      const figurePath = manifest[`${question.year}-${question.qIndex}`];
+      const figureKey = `${question.year}-${question.qIndex}`;
+      const figurePath = manifest[figureKey];
+      const cropAudit = coverage[figureKey];
       // WebP files are original-paper question crops, while the SVG assets
       // are standalone diagrams. Only the former replace the text by default.
       const originalCrop = typeof figurePath === 'string' && /\.webp$/i.test(figurePath);
-      if (!originalCrop) article.append(body);
-      if (question.examType === 'comprehensive' && !originalCrop) {
+      const completeCrop = originalCrop && cropAudit?.complete === true;
+      if (!completeCrop) article.append(body);
+      if ((originalCrop && !completeCrop) || (question.examType === 'comprehensive' && !originalCrop)) {
         const warning = document.createElement('p');
         warning.className = 'review-history';
-        warning.textContent = '完整原卷截图尚不可用，暂保留文字题面与已有配图。';
+        warning.textContent = '此图完整性尚未通过检查，文字题面已展开，请结合原图核对。';
         article.append(warning);
       }
 
@@ -269,16 +277,16 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
         image.decoding = 'async';
         const imageLink = document.createElement('a');
         imageLink.className = 'study-original-image';
-        imageLink.href = `${assetBase}/${figurePath}`;
+        imageLink.href = `${assetBase}/${figurePath}${cropAudit ? '?v=full2' : ''}`;
         imageLink.target = '_blank';
         imageLink.rel = 'noopener noreferrer';
         imageLink.setAttribute('aria-label', '在新标签页查看原卷图片');
         imageLink.append(image);
         const caption = document.createElement('figcaption');
-        caption.textContent = originalCrop ? '原卷题面 · 点击图片查看原图' : '参考重绘配图 · 点击放大';
+        caption.textContent = completeCrop ? '原卷完整题面 · 点击放大' : originalCrop ? '原卷参考图 · 需结合文字核对' : '参考重绘配图 · 点击放大';
         figure.append(imageLink, caption);
         article.append(figure);
-        if (originalCrop) {
+        if (completeCrop) {
           // Some archive crops omit a continuation, table or option. The
           // transcription stays available without displaying it twice.
           const fallback = document.createElement('details');
@@ -293,7 +301,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
             summary.textContent = '原卷图片加载失败 · 文字题面';
           }, { once: true });
         }
-        image.src = `${assetBase}/${figurePath}`;
+        image.src = imageLink.href;
       }
 
       if (question.examType === 'choice') {
@@ -355,10 +363,12 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
       list?.replaceChildren();
       yearNav?.replaceChildren();
 
-      const [datasets, manifest] = await Promise.all([
+      const [datasets, figures] = await Promise.all([
         Promise.all(DATA_SOURCES.map(fetchJson)),
         fetchManifest()
       ]);
+      const manifest = figures.images;
+      const coverage = figures.coverage || {};
       const allQuestions = datasets.flat().map(normalize);
       const wrongSet = readWrong();
       const processed = readProcessedBatches();
@@ -541,7 +551,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           list.append(section);
         });
         grouped.forEach((items, key) => items.forEach(question =>
-          renderQuestion(question, manifest, wrongSet, sections.get(key), renderView, updateCounters, allQuestions)
+          renderQuestion(question, manifest, coverage, wrongSet, sections.get(key), renderView, updateCounters, allQuestions)
         ));
         scheduleScrollSync();
       };

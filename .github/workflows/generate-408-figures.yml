@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - scripts/generate-408-figures.py
+      - scripts/exam_crop_boundaries.py
+      - src/data/408-review-plan.ts
       - .github/workflows/generate-408-figures.yml
   workflow_dispatch:
 
@@ -29,7 +31,9 @@ jobs:
       - name: Install crop dependencies
         run: python -m pip install --disable-pip-version-check pymupdf pillow
       - name: Generate source figure crops
-        run: python scripts/generate-408-figures.py
+        run: |
+          python scripts/exam_crop_boundaries.py
+          python scripts/generate-408-figures.py
       - name: Commit generated assets
         run: |
           git config user.name "github-actions[bot]"
