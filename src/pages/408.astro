@@ -146,6 +146,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     // @ts-nocheck
     import { getVerified408ChoiceAnswer } from '../data/408-answer-key';
     import { createSubjectivePractice } from '../lib/subjective-practice';
+    import { mount408InlineAnswer } from '../lib/408-inline-answer';
     import { readPracticeIds, savePracticeIds } from '../lib/choice-practice';
 
     const DATA_SOURCES = [
@@ -732,9 +733,9 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           resultStorageKey: subjectiveAnswerStorageKey,
           wrongStorageKey: storageKeys.wrong,
           repeatStorageKey: 'zhijian-408-repeat-wrong',
-          reference: question.relatedPath
-            ? { relatedUrl: SOURCE_SITE + question.relatedPath.replace(/\/$/, '') + '/' }
-            : undefined,
+          reference: {
+            mountInlineAnswer: (details, target) => mount408InlineAnswer(details, target, question.year, question.qIndex)
+          },
           onGraded: () => {
             state.wrong = new Set(readPracticeIds(storageKeys.wrong));
             saveStorage();
@@ -744,6 +745,11 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           }
         }));
       } else {
+        if (!question.explanation) {
+          const inlineAnswer = document.createElement('div');
+          answerBody.append(inlineAnswer);
+          mount408InlineAnswer(answerDetails, inlineAnswer, question.year, question.qIndex);
+        }
         article.append(answerDetails);
       }
       return article;

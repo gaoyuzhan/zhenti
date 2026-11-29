@@ -17,6 +17,7 @@ export type SubjectiveAnswerReference = {
   explanationText?: string;
   sourceUrl?: string;
   relatedUrl?: string;
+  mountInlineAnswer?: (details: HTMLDetailsElement, target: HTMLElement) => void;
   note?: string;
 };
 
@@ -191,7 +192,7 @@ export function createSubjectivePractice(config: SubjectivePracticeConfig): HTML
       note.className = 'subjective-reference-note';
       note.textContent = reference.note || '此为第三方参考资料，请结合题目独立核对，不属于官方判分。';
       content.append(note);
-    } else {
+    } else if (!reference?.mountInlineAnswer) {
       const message = document.createElement('p');
       message.className = 'subjective-reference-note';
       message.textContent = '该题暂无已核对的参考答案，暂时不能在线对照；仍可根据纸质答案自行评判。';
@@ -215,6 +216,11 @@ export function createSubjectivePractice(config: SubjectivePracticeConfig): HTML
       content.append(related);
     }
   });
+  if (reference?.mountInlineAnswer) {
+    const inlineAnswer = document.createElement('div');
+    content.prepend(inlineAnswer);
+    reference.mountInlineAnswer(details, inlineAnswer);
+  }
   details.append(summary, content);
   root.append(details);
 

@@ -248,3 +248,15 @@ main.practice408 .practice408-answer-body,
   .choice-practice, .subjective-practice, .question-note-editor { padding: 11px; }
   main.practice408 .practice408-answer-body, .choice-answer-content, .subjective-reference-content { padding: 10px 12px; }
 }
+
+/* Inline third-party reference solutions, shown only after answer disclosure. */
+.inline-408-answer { margin-top: 10px; overflow-x: auto; line-height: 1.75; }
+.inline-408-answer h4 { margin: 15px 0 6px; font-size: 15px; }
+.inline-408-answer p { margin: 7px 0; white-space: pre-wrap; }
+.inline-408-answer pre { white-space: pre; overflow-x: auto; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--support); }
+.inline-408-answer table { border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+.inline-408-answer th, .inline-408-answer td { border: 1px solid var(--line); padding: 5px 8px; vertical-align: top; }
+.inline-408-answer img { display: block; max-width: 100%; height: auto; margin: 12px auto; }
+.inline-408-answer-source { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
+.inline-answer-fraction { display: inline-flex; vertical-align: middle; flex-direction: column; text-align: center; margin: 0 3px; }
+.inline-answer-fraction > span:first-child { border-bottom: 1px solid currentColor; }

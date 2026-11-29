@@ -10,6 +10,7 @@ export interface ChoicePracticeConfig {
   layout?: 'letters' | 'rows';
   options?: Array<{ label: string; renderContent?: (target: HTMLElement) => void }>;
   renderExplanation?: (target: HTMLElement) => void;
+  mountInlineAnswer?: (details: HTMLDetailsElement, target: HTMLElement) => void;
   onGraded?: (correct: boolean | null, secondWrong: boolean) => void;
 }
 
@@ -164,11 +165,16 @@ export function createChoicePractice(config: ChoicePracticeConfig): HTMLDivEleme
   content.append(answerLine);
   if (config.renderExplanation) {
     config.renderExplanation(content);
-  } else {
+  } else if (!config.mountInlineAnswer) {
     const note = document.createElement('p');
     note.className = 'choice-answer-note';
     note.textContent = '暂无可展示的详细解析，请结合原题资料核对。';
     content.append(note);
+  }
+  if (config.mountInlineAnswer) {
+    const inlineAnswer = document.createElement('div');
+    content.append(inlineAnswer);
+    config.mountInlineAnswer(reference, inlineAnswer);
   }
   reference.append(summary, content);
   root.append(title, options, status, retry, reference);

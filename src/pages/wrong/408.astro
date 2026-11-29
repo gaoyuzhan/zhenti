@@ -56,6 +56,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
     import { review408Entries, review408ByKey, review408TopicOverrides, review408OptionFixes, review408StemSupplements } from '../../data/408-review-plan';
     import { createChoicePractice, readPracticeIds, savePracticeIds } from '../../lib/choice-practice';
     import { createSubjectivePractice } from '../../lib/subjective-practice';
+    import { mount408InlineAnswer } from '../../lib/408-inline-answer';
     import { createQuestionNoteEditor } from '../../lib/wrong-note-editor';
 
     const DATA_SOURCES = [
@@ -304,6 +305,7 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
             label: option.label,
             renderContent: (target) => appendTextWithCode(target, option.text)
           })) : undefined,
+          mountInlineAnswer: !question.explanation ? (details, target) => mount408InlineAnswer(details, target, question.year, question.qIndex) : undefined,
           renderExplanation: question.explanation ? (target) => {
             const note = document.createElement('p');
             note.className = 'choice-answer-note';
@@ -322,9 +324,9 @@ const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
           resultStorageKey: subjectiveReviewStorageKey,
           wrongStorageKey: storageKey,
           repeatStorageKey,
-          reference: question.relatedPath
-            ? { relatedUrl: 'https://zhaoyang51.github.io/cs408-notes' + question.relatedPath.replace(/\/$/, '') + '/' }
-            : undefined,
+          reference: {
+            mountInlineAnswer: (details, target) => mount408InlineAnswer(details, target, question.year, question.qIndex)
+          },
           onGraded: (grade) => {
             if (grade === 'wrong') wrongSet.add(question.id);
             onGraded();
