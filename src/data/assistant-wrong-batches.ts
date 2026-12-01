@@ -175,6 +175,12 @@ export const assistantMathTwoWrongBatches: readonly AssistantWrongBatch<Assistan
 
 export const assistant408WrongBatches: readonly AssistantWrongBatch<Assistant408WrongItem>[] = [
   {
+    id: 'cs408-2009-q42-recheck-20261201',
+    items: [
+      { year: 2009, question: 42 }, // Recheck: kth-from-last node; k <= n, two passes or k-step pointer gap
+    ],
+  },
+  {
     id: 'cs408-2021-choice-reviewed-20261003',
     items: [
       { year: 2021, question: 9 },
